@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sunny Brunch 點餐系統 v2 — 完整流程模擬</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Helvetica Neue', 'PingFang TC', 'Microsoft JhengHei', sans-serif; background: #FAF6F0; color: #2D2A26; min-height: 100vh; }
+
+  /* ========= Header ========= */
+  header { background: linear-gradient(135deg, #F4A261 0%, #E76F51 100%); padding: 18px 32px; color: white; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .logo { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .logo-mark { width: 34px; height: 34px; background: #fff; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #E76F51; font-weight: 900; font-size: 16px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button { background: rgba(255,255,255,0.2); border: none; color: white; padding: 9px 16px; font-size: 14px; border-radius: 20px; cursor: pointer; transition: all 0.2s; font-weight: 500; position: relative; }
+  nav button:hover { background: rgba(255,255,255,0.35); }
+  nav button.active { background: white; color: #E76F51; font-weight: 700; }
+  nav button .badge { position: absolute; top: -5px; right: -5px; background: #FF3B30; color: white; border-radius: 10px; min-width: 18px; height: 18px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+
+  /* ========= Layout ========= */
+  main { max-width: 1400px; margin: 24px auto; padding: 0 24px 60px; }
+  .page { display: none; animation: fadeIn 0.3s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .page-title { font-size: 26px; margin-bottom: 4px; color: #2D2A26; }
+  .page-subtitle { color: #7A7A7A; margin-bottom: 24px; font-size: 14px; }
+
+  /* ========= Demo Banner ========= */
+  .demo-banner { background: #FFF3CD; border: 1px solid #F4D35E; color: #5C4A0E; padding: 10px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+
+  /* ========= Seating ========= */
+  .seating-container { background: white; border-radius: 16px; padding: 28px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+  .legend { display: flex; gap: 18px; margin-bottom: 20px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #555; }
+  .legend-dot { width: 16px; height: 16px; border-radius: 4px; }
+  .legend-dot.available { background: #A8D5BA; }
+  .legend-dot.occupied { background: #88C1E6; }
+  .legend-dot.ordering { background: #F4A261; }
+  .legend-dot.served { background: #B8A5D6; }
+  .restaurant-map { position: relative; background: #F9F4EC; border: 2px dashed #D9CFC2; border-radius: 12px; padding: 30px; min-height: 520px; }
+  .zone-label { position: absolute; font-size: 12px; color: #A89784; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+  .table { position: absolute; width: 92px; height: 92px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 3px 8px rgba(0,0,0,0.15); user-select: none; }
+  .table:hover { transform: translateY(-3px); box-shadow: 0 6px 14px rgba(0,0,0,0.2); }
+  .table.available { background: #A8D5BA; }
+  .table.occupied  { background: #88C1E6; }
+  .table.ordering  { background: #F4A261; animation: pulse 1.8s infinite; }
+  .table.served    { background: #B8A5D6; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 3px 8px rgba(244,162,97,0.6); } 50% { box-shadow: 0 3px 20px rgba(244,162,97,1); } }
+  .table .num { font-size: 22px; font-weight: 800; }
+  .table .seats { font-size: 11px; opacity: 0.9; margin-top: 2px; }
+  .table .bubble { position: absolute; top: -8px; right: -8px; background: #FF3B30; color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+  .entrance { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: #2D2A26; color: white; padding: 6px 20px; border-radius: 6px; font-size: 12px; }
+  .kitchen-label { position: absolute; top: 10px; right: 15px; background: #8C6A54; color: white; padding: 8px 16px; border-radius: 6px; font-size: 12px; }
+
+  /* ========= Modal ========= */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: white; border-radius: 16px; padding: 26px; max-width: 520px; width: 100%; max-height: 85vh; overflow-y: auto; }
+  .modal h3 { margin-bottom: 10px; color: #2D2A26; }
+  .modal-status-line { padding: 10px 12px; border-radius: 8px; background: #FAF4EA; font-size: 13px; margin-bottom: 14px; }
+  .order-item-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 14px; }
+  .modal-btn-row { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .btn { padding: 11px 18px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.2s; }
+  .btn-primary { background: #E76F51; color: white; }
+  .btn-primary:hover { background: #C95A3E; }
+  .btn-success { background: #3A8C5E; color: white; }
+  .btn-success:hover { background: #2D6F4A; }
+  .btn-warn { background: #F4D35E; color: #5C4A0E; }
+  .btn-outline { background: white; color: #555; border: 1.5px solid #ddd; }
+  .btn-danger { background: #C04529; color: white; }
+
+  /* ========= Customer Order Page ========= */
+  .cust-shell { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  @media (max-width: 900px) { .cust-shell { grid-template-columns: 1fr; } }
+  .cust-phone-frame { background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 20px; }
+  .cust-topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #FFF3E6; border-radius: 12px; margin-bottom: 16px; }
+  .cust-topbar .tbl { font-weight: 800; color: #E76F51; font-size: 16px; }
+  .cust-topbar select { padding: 6px 10px; border: 1.5px solid #ddd; border-radius: 6px; font-size: 13px; }
+  .menu-categories { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; overflow-x: auto; }
+  .cat-btn { padding: 8px 16px; border: 2px solid #E76F51; background: white; color: #E76F51; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; white-space: nowrap; }
+  .cat-btn:hover, .cat-btn.active { background: #E76F51; color: white; }
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .menu-card { background: #FCF8F2; border-radius: 14px; overflow: hidden; transition: all 0.2s; display: flex; flex-direction: column; }
+  .menu-card:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+  .menu-img { height: 110px; background: linear-gradient(135deg, #F4E4C1, #F4A261); display: flex; align-items: center; justify-content: center; font-size: 48px; }
+  .menu-body { padding: 14px; flex: 1; display: flex; flex-direction: column; }
+  .menu-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; color: #2D2A26; }
+  .menu-desc { font-size: 12px; color: #8A8A8A; line-height: 1.5; flex: 1; margin-bottom: 10px; }
+  .menu-footer { display: flex; justify-content: space-between; align-items: center; }
+  .menu-price { font-size: 16px; font-weight: 800; color: #E76F51; }
+  .menu-add { background: #E76F51; color: white; border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 20px; cursor: pointer; line-height: 1; }
+  .menu-tag { font-size: 10px; padding: 3px 7px; border-radius: 6px; font-weight: 600; margin-left: 6px; }
+  .menu-tag.popular { background: #FFDAD1; color: #C04529; }
+  .menu-tag.new { background: #D1ECC9; color: #3A7A2A; }
+
+  /* Cart */
+  .cart-panel { background: white; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 22px; position: sticky; top: 90px; align-self: start; max-height: calc(100vh - 110px); overflow-y: auto; }
+  .cart-title { font-size: 18px; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .cart-empty { color: #aaa; font-size: 13px; text-align: center; padding: 30px 0; }
+  .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed #eee; font-size: 13px; gap: 8px; }
+  .cart-item .name { flex: 1; font-weight: 600; }
+  .cart-item .price { color: #E76F51; font-weight: 700; min-width: 60px; text-align: right; }
+  .qty-ctrl { display: inline-flex; align-items: center; gap: 6px; }
+  .qty-ctrl button { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #E76F51; background: white; color: #E76F51; cursor: pointer; font-weight: 700; }
+  .cart-prev-orders { background: #F4F0E8; border-radius: 10px; padding: 12px; margin-bottom: 12px; font-size: 13px; }
+  .cart-prev-orders h4 { color: #8C6A54; margin-bottom: 6px; font-size: 13px; }
+  .cart-total { display: flex; justify-content: space-between; padding: 14px 0 12px; font-weight: 800; font-size: 16px; border-top: 2px solid #2D2A26; margin-top: 10px; }
+  .cart-submit { width: 100%; background: #E76F51; color: white; border: none; padding: 14px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 15px; }
+  .cart-submit:disabled { background: #ccc; cursor: not-allowed; }
+  .expired-notice { background: #FFE8E8; border: 1px solid #E77664; color: #C04529; padding: 14px; border-radius: 10px; font-size: 13px; text-align: center; }
+
+  /* ========= Staff Orders Page ========= */
+  .orders-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .order-card { background: white; border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); border-top: 4px solid #F4A261; }
+  .order-card.confirmed { border-top-color: #3A8C5E; opacity: 0.85; }
+  .order-head { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .order-tbl { font-size: 18px; font-weight: 800; color: #E76F51; }
+  .order-time { font-size: 12px; color: #888; }
+  .order-status-tag { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+  .tag-pending { background: #FFF0DB; color: #B87424; }
+  .tag-confirmed { background: #D1ECC9; color: #2D6F4A; }
+  .order-items { font-size: 13px; margin: 10px 0; }
+  .order-items .oi { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #eee; }
+  .order-total { display: flex; justify-content: space-between; font-weight: 700; margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; }
+  .empty-state { text-align: center; padding: 60px 20px; color: #aaa; font-size: 14px; }
+
+  /* ========= Kitchen/Bar Tickets ========= */
+  .station-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .station-split { grid-template-columns: 1fr; } }
+  .station { background: #1F1D1A; color: #EAE6DE; border-radius: 14px; padding: 22px; min-height: 500px; }
+  .station h3 { margin-bottom: 14px; color: #F4A261; border-bottom: 1px dashed #555; padding-bottom: 10px; }
+  .ticket { background: #2A2723; border-left: 4px solid #F4A261; border-radius: 8px; padding: 14px; margin-bottom: 12px; animation: slideIn 0.4s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+  .ticket-head { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .ticket-tbl { font-size: 16px; font-weight: 800; color: #F4D35E; }
+  .ticket-time { font-size: 11px; color: #999; }
+  .ticket-item { padding: 3px 0; font-size: 14px; border-bottom: 1px dashed #444; }
+  .ticket-item .q { color: #F4A261; font-weight: 700; margin-right: 6px; }
+  .ticket-done { margin-top: 10px; padding: 6px 12px; background: #3A8C5E; color: white; border: none; border-radius: 6px; font-size: 12px; cursor: pointer; }
+
+  /* ========= QR Page ========= */
+  .qr-controls { background: white; border-radius: 14px; padding: 20px; margin-bottom: 18px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+  .qr-controls label { font-weight: 600; font-size: 14px; }
+  .qr-controls input { padding: 8px; border: 2px solid #ddd; border-radius: 8px; font-size: 13px; }
+  .qr-controls button { background: #E76F51; color: white; border: none; padding: 9px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .qr-card { background: white; border-radius: 14px; padding: 18px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: relative; }
+  .qr-card h4 { margin-bottom: 8px; color: #E76F51; font-size: 18px; }
+  .qr-card .qr-box { display: inline-block; padding: 8px; background: white; border: 1px solid #eee; border-radius: 8px; margin-bottom: 8px; }
+  .qr-card.expired .qr-box { filter: grayscale(100%) opacity(0.35); }
+  .qr-card.expired::after { content: '已失效'; position: absolute; top: 14px; right: 14px; background: #C04529; color: white; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+  .qr-countdown { font-size: 11px; color: #888; margin-top: 4px; }
+  .qr-card a { display: inline-block; margin-top: 6px; font-size: 11px; color: #E76F51; text-decoration: none; word-break: break-all; }
+
+  /* ========= Analytics (kept mostly) ========= */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .kpi-card { background: white; padding: 20px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border-left: 4px solid #E76F51; }
+  .kpi-label { font-size: 12px; color: #888; margin-bottom: 6px; }
+  .kpi-value { font-size: 24px; font-weight: 800; }
+  .kpi-delta { font-size: 11px; color: #3A8C5E; margin-top: 4px; }
+  .kpi-delta.down { color: #C04529; }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card { background: white; padding: 22px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+  .chart-card h3 { margin-bottom: 14px; font-size: 15px; }
+  .chart-wrap { position: relative; height: 270px; }
+  .table-analytics { background: white; padding: 22px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+  table.data { width: 100%; border-collapse: collapse; }
+  table.data th, table.data td { padding: 9px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 13px; }
+  table.data th { background: #FAF4EA; color: #8A6A1A; font-weight: 600; }
+
+  /* ========= Toast ========= */
+  .toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
+  .toast { background: #2D2A26; color: white; padding: 12px 18px; border-radius: 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,0.2); animation: slideIn 0.3s ease; max-width: 320px; }
+  .toast.success { background: #3A8C5E; }
+  .toast.warn { background: #C04529; }
+
+  footer { text-align: center; color: #999; font-size: 12px; padding: 30px 0 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div class="logo"><span class="logo-mark">S</span> Sunny Brunch 點餐系統 v2</div>
+    <nav>
+      <button class="nav-btn active" data-page="seating">🪑 座位圖</button>
+      <button class="nav-btn" data-page="customer">📱 客人點餐</button>
+      <button class="nav-btn" data-page="orders">📋 訂單管理 <span class="badge" id="badgeOrders" style="display:none">0</span></button>
+      <button class="nav-btn" data-page="stations">🍳 出單螢幕</button>
+      <button class="nav-btn" data-page="qr">🔗 QR Code</button>
+      <button class="nav-btn" data-page="analytics">📊 數據分析</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- ========= 座位圖 ========= -->
+  <section id="page-seating" class="page active">
+    <h2 class="page-title">即時座位狀態</h2>
+    <p class="page-subtitle">點擊任一桌可看訂單、結帳、結清、開啟 QR 失效倒數</p>
+    <div class="demo-banner">💡 <strong>示範模式:</strong>QR Code 自動失效時間預設為 <b id="expiryDisplay">2 小時</b>(最後一筆訂單之後),可在右上角切換到「2 分鐘」快速測試。
+      <button class="btn btn-outline" style="margin-left:auto;padding:6px 10px;font-size:12px;" onclick="toggleTestMode()">切換測試模式</button>
+    </div>
+    <div class="seating-container">
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot available"></span>空桌</div>
+        <div class="legend-item"><span class="legend-dot occupied"></span>使用中(已掃碼)</div>
+        <div class="legend-item"><span class="legend-dot ordering"></span>有待確認訂單</div>
+        <div class="legend-item"><span class="legend-dot served"></span>已送廚/待結帳</div>
+      </div>
+      <div class="restaurant-map" id="map">
+        <div class="zone-label" style="top: 20px; left: 30px;">窗邊區</div>
+        <div class="zone-label" style="top: 20px; left: 45%;">中央區</div>
+        <div class="kitchen-label">🍳 廚房</div>
+        <div class="entrance">🚪 入口</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========= Table Modal ========= -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h3 id="modalTitle">桌號 1</h3>
+      <div class="modal-status-line" id="modalStatus"></div>
+      <div id="modalOrders"></div>
+      <div class="modal-btn-row" id="modalBtns"></div>
+      <button class="btn btn-outline" style="width:100%;margin-top:12px;" onclick="closeModal()">關閉</button>
+    </div>
+  </div>
+
+  <!-- ========= 客人點餐 ========= -->
+  <section id="page-customer" class="page">
+    <h2 class="page-title">客人手機視角(模擬掃碼後頁面)</h2>
+    <p class="page-subtitle">切換上方桌號可模擬不同桌的客人點餐流程</p>
+    <div class="cust-shell">
+      <div class="cust-phone-frame">
+        <div class="cust-topbar">
+          <div>
+            <div style="font-size:11px;color:#888;">您所在的桌位</div>
+            <div class="tbl" id="custTblLabel">桌號 1</div>
+          </div>
+          <div>
+            <label style="font-size:12px;color:#888;margin-right:6px;">切換桌號:</label>
+            <select id="custTblSel"></select>
+          </div>
+        </div>
+        <div id="custMenuWrap">
+          <div class="menu-categories" id="menuCats"></div>
+          <div class="menu-grid" id="menuGrid"></div>
+        </div>
+        <div id="custExpiredWrap" style="display:none;">
+          <div class="expired-notice">
+            <div style="font-size:40px;margin-bottom:10px;">⏰</div>
+            <div style="font-size:18px;font-weight:700;margin-bottom:6px;">404 Not Found</div>
+            <div>此桌的點餐連結已失效,請向店員重新索取 QR Code</div>
+          </div>
+        </div>
+      </div>
+      <aside class="cart-panel">
+        <div class="cart-title">
+          🛒 我的訂單
+          <span style="font-size:12px;color:#888;font-weight:400;" id="sessionInfo"></span>
+        </div>
+        <div id="cartPrevOrders"></div>
+        <div id="cartCurrent"></div>
+        <div class="cart-total" id="cartTotal" style="display:none;">
+          <span>本次加點小計</span>
+          <span id="cartTotalAmt">NT$ 0</span>
+        </div>
+        <button class="cart-submit" id="cartSubmitBtn" onclick="submitOrder()" disabled>送出點餐</button>
+        <div style="font-size:11px;color:#aaa;text-align:center;margin-top:10px;">送出後請到櫃檯告訴店員桌號結帳</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========= 訂單管理 (店員) ========= -->
+  <section id="page-orders" class="page">
+    <h2 class="page-title">前台 iPad · 訂單管理</h2>
+    <p class="page-subtitle">橘色邊框 = 待確認 · 綠色邊框 = 已送廚 · 點「確認送出」即送單至吧台/廚房</p>
+    <div id="ordersBoard" class="orders-board"></div>
+  </section>
+
+  <!-- ========= 出單螢幕 (吧台 + 廚房) ========= -->
+  <section id="page-stations" class="page">
+    <h2 class="page-title">出單螢幕(模擬前吧台 + 後廚房)</h2>
+    <p class="page-subtitle">店員在「訂單管理」確認訂單後,對應餐點會即時出單到此</p>
+    <div class="station-split">
+      <div class="station" id="stationBar">
+        <h3>🍹 前吧台 · 飲品/甜點</h3>
+        <div id="barTickets"></div>
+      </div>
+      <div class="station" id="stationKitchen">
+        <h3>👨‍🍳 後廚房 · 餐點</h3>
+        <div id="kitchenTickets"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========= QR ========= -->
+  <section id="page-qr" class="page">
+    <h2 class="page-title">桌邊掃碼 QR Code</h2>
+    <p class="page-subtitle">列印張貼於桌上 · 失效後店員「結清」或系統自動失效</p>
+    <div class="qr-controls">
+      <label>基底網址:</label>
+      <input id="baseUrl" type="text" value="https://sunnybrunch.example/order" style="flex:1; min-width: 220px;">
+      <button onclick="renderAllQRs()">🖨️ 重新產生</button>
+    </div>
+    <div class="qr-grid" id="qrGrid"></div>
+  </section>
+
+  <!-- ========= Analytics ========= -->
+  <section id="page-analytics" class="page">
+    <h2 class="page-title">經營數據分析</h2>
+    <p class="page-subtitle">資料範圍:2026 年 4 月(過去 30 日模擬資料)</p>
+    <div class="kpi-row">
+      <div class="kpi-card"><div class="kpi-label">本月營收</div><div class="kpi-value">NT$ 428,650</div><div class="kpi-delta">▲ 12.3% vs 上月</div></div>
+      <div class="kpi-card"><div class="kpi-label">總訂單數</div><div class="kpi-value">1,724</div><div class="kpi-delta">▲ 8.7% vs 上月</div></div>
+      <div class="kpi-card"><div class="kpi-label">平均客單價</div><div class="kpi-value">NT$ 248</div><div class="kpi-delta">▲ 3.4% vs 上月</div></div>
+      <div class="kpi-card"><div class="kpi-label">平均翻桌率</div><div class="kpi-value">2.8 次/日</div><div class="kpi-delta down">▼ 0.2 vs 上月</div></div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-card"><h3>🔥 熱門餐點排行 TOP 8</h3><div class="chart-wrap"><canvas id="chartTopItems"></canvas></div></div>
+      <div class="chart-card"><h3>⏰ 時段點餐分析</h3><div class="chart-wrap"><canvas id="chartTimeSlot"></canvas></div></div>
+      <div class="chart-card"><h3>💰 每日營收趨勢(30 日)</h3><div class="chart-wrap"><canvas id="chartRevenue"></canvas></div></div>
+      <div class="chart-card"><h3>🍽️ 餐點類別佔比</h3><div class="chart-wrap"><canvas id="chartCategory"></canvas></div></div>
+    </div>
+    <div class="table-analytics">
+      <h3 style="margin-bottom:14px;">🪑 桌別消費分析</h3>
+      <table class="data">
+        <thead><tr><th>桌號</th><th>累計訂單</th><th>總營收</th><th>平均客單價</th><th>熱門餐點</th><th>營收佔比</th></tr></thead>
+        <tbody id="tableAnalyticsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<footer>© 2026 Sunny Brunch · 點餐系統原型 v2 · Demo Only</footer>
+
+<script>
+/* ==================== Config ==================== */
+let EXPIRY_MS = 2 * 60 * 60 * 1000; // 2 hours default
+let TEST_MODE = false;
+
+function toggleTestMode() {
+  TEST_MODE = !TEST_MODE;
+  EXPIRY_MS = TEST_MODE ? 2 * 60 * 1000 : 2 * 60 * 60 * 1000;
+  document.getElementById('expiryDisplay').textContent = TEST_MODE ? '2 分鐘 (測試)' : '2 小時';
+  toast(TEST_MODE ? '已切換到 2 分鐘測試模式' : '已切換回 2 小時正式模式');
+  refreshAll();
+}
+
+/* ==================== Data ==================== */
+const SEATS = [
+  { id: 1, x: 6,  y: 12, seats: 2 },
+  { id: 2, x: 6,  y: 34, seats: 2 },
+  { id: 3, x: 6,  y: 56, seats: 4 },
+  { id: 4, x: 6,  y: 78, seats: 4 },
+  { id: 5, x: 30, y: 18, seats: 4 },
+  { id: 6, x: 30, y: 48, seats: 4 },
+  { id: 7, x: 30, y: 78, seats: 6 },
+  { id: 8, x: 52, y: 18, seats: 2 },
+  { id: 9, x: 52, y: 48, seats: 4 },
+  { id: 10, x: 52, y: 78, seats: 6 },
+  { id: 11, x: 76, y: 25, seats: 4 },
+  { id: 12, x: 76, y: 60, seats: 8 },
+];
+
+const MENU = [
+  { id: 'm1',  cat: '招牌早午餐', station: 'kitchen', name: '陽光經典早午拼盤', desc: '炒蛋、培根、烤番茄、蘑菇、可頌、綜合水果', price: 320, emoji: '🍳', tag: 'popular' },
+  { id: 'm2',  cat: '招牌早午餐', station: 'kitchen', name: '酪梨班尼迪克蛋', desc: '酪梨醬、水波蛋、煙燻火腿與英式瑪芬', price: 300, emoji: '🥑', tag: 'popular' },
+  { id: 'm3',  cat: '招牌早午餐', station: 'kitchen', name: '法式鹹派組合', desc: '手工鹹派附沙拉、每日濃湯、飲品', price: 260, emoji: '🥧' },
+  { id: 'm4',  cat: '鬆餅&吐司',  station: 'kitchen', name: '莓果舒芙蕾鬆餅', desc: '雙層厚鬆餅、綜合莓果、奶油、楓糖', price: 280, emoji: '🥞', tag: 'popular' },
+  { id: 'm5',  cat: '鬆餅&吐司',  station: 'kitchen', name: '香蕉花生巧克力厚片', desc: '招牌厚片佐香蕉、花生醬、榛果巧克力', price: 180, emoji: '🍌' },
+  { id: 'm6',  cat: '鬆餅&吐司',  station: 'kitchen', name: '肉桂焦糖法式吐司', desc: '厚切吐司、焦糖、香草冰淇淋', price: 220, emoji: '🍞', tag: 'new' },
+  { id: 'm7',  cat: '輕食沙拉',  station: 'kitchen', name: '凱薩雞肉沙拉', desc: '炙燒雞胸、羅馬生菜、凱薩醬、起司', price: 240, emoji: '🥗' },
+  { id: 'm8',  cat: '輕食沙拉',  station: 'kitchen', name: '烤鮭魚藜麥碗', desc: '香煎鮭魚、藜麥、烤時蔬、優格醬', price: 320, emoji: '🍱', tag: 'new' },
+  { id: 'm9',  cat: '輕食沙拉',  station: 'kitchen', name: '酪梨蛋開放式三明治', desc: '黑麥麵包、酪梨、水波蛋、辣椒粉', price: 210, emoji: '🥪' },
+  { id: 'm10', cat: '飲品',      station: 'bar',     name: '拿鐵咖啡', desc: '新鮮現萃、香醇牛奶拉花', price: 130, emoji: '☕', tag: 'popular' },
+  { id: 'm11', cat: '飲品',      station: 'bar',     name: '冰釀冷萃', desc: '24 小時低溫冷萃、順口回甘', price: 150, emoji: '🧋' },
+  { id: 'm12', cat: '飲品',      station: 'bar',     name: '季節水果氣泡飲', desc: '當季水果、蜂蜜、氣泡水', price: 160, emoji: '🥤', tag: 'new' },
+  { id: 'm13', cat: '甜點',      station: 'bar',     name: '經典巴斯克起司蛋糕', desc: '微焦香氣、綿密濃郁', price: 180, emoji: '🍰', tag: 'popular' },
+  { id: 'm14', cat: '甜點',      station: 'bar',     name: '手工肉桂捲', desc: '每日現烤、香料十足', price: 120, emoji: '🥐' },
+];
+
+/* ==================== State ==================== */
+// Each table's session. If null → empty table
+// session: { openedAt, lastActivity, paidAt (null if not paid) }
+const STATE = {
+  sessions: {},     // tableId -> session object
+  orders: [],       // { id, tableId, items: [{menuId, qty}], status: 'pending'|'confirmed'|'done', createdAt, confirmedAt }
+  currentCustomerTable: 1,
+  cart: {},         // tableId -> { menuId: qty }
+};
+
+let nextOrderId = 1;
+
+/* ==================== Toast ==================== */
+function toast(msg, type = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  document.getElementById('toastWrap').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 2800);
+}
+
+/* ==================== Derived ==================== */
+function tableStatus(tid) {
+  const s = STATE.sessions[tid];
+  if (!s) return 'available';
+  const orders = STATE.orders.filter(o => o.tableId === tid);
+  const hasPending = orders.some(o => o.status === 'pending');
+  const hasConfirmed = orders.some(o => o.status !== 'pending');
+  if (hasPending) return 'ordering';
+  if (hasConfirmed) return 'served';
+  return 'occupied';
+}
+
+function isExpired(tid) {
+  const s = STATE.sessions[tid];
+  if (!s) return true;
+  return (Date.now() - s.lastActivity) > EXPIRY_MS;
+}
+
+function tableTotal(tid) {
+  return STATE.orders
+    .filter(o => o.tableId === tid && o.status !== 'cancelled')
+    .reduce((sum, o) => sum + o.items.reduce((s, it) => {
+      const m = MENU.find(x => x.id === it.menuId);
+      return s + (m ? m.price * it.qty : 0);
+    }, 0), 0);
+}
+
+function menuById(id) { return MENU.find(m => m.id === id); }
+
+/* ==================== Navigation ==================== */
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('page-' + btn.dataset.page).classList.add('active');
+    if (btn.dataset.page === 'analytics') initCharts();
+    if (btn.dataset.page === 'qr') renderAllQRs();
+    refreshAll();
+  });
+});
+
+/* ==================== Seating Map ==================== */
+function renderTables() {
+  const map = document.getElementById('map');
+  map.querySelectorAll('.table').forEach(t => t.remove());
+  SEATS.forEach(t => {
+    const st = tableStatus(t.id);
+    const expired = isExpired(t.id) && st !== 'available';
+    const div = document.createElement('div');
+    div.className = 'table ' + st;
+    div.style.left = t.x + '%';
+    div.style.top = t.y + '%';
+    const pendingCount = STATE.orders.filter(o => o.tableId === t.id && o.status === 'pending').length;
+    const bubble = pendingCount > 0 ? `<div class="bubble">${pendingCount}</div>` : '';
+    div.innerHTML = `${bubble}<div class="num">${t.id}</div><div class="seats">${t.seats} 人桌</div>`;
+    div.onclick = () => openTableModal(t.id);
+    map.appendChild(div);
+  });
+}
+
+/* ==================== Table Modal ==================== */
+let modalTableId = null;
+function openTableModal(tid) {
+  modalTableId = tid;
+  const seat = SEATS.find(s => s.id === tid);
+  const session = STATE.sessions[tid];
+  const orders = STATE.orders.filter(o => o.tableId === tid);
+  const total = tableTotal(tid);
+
+  document.getElementById('modalTitle').textContent = `桌號 ${tid} (${seat.seats} 人桌)`;
+
+  let statusLine = '';
+  if (!session) {
+    statusLine = `狀態:<b>空桌</b> · 點「開啟此桌」模擬客人掃碼入座`;
+  } else {
+    const remain = Math.max(0, EXPIRY_MS - (Date.now() - session.lastActivity));
+    const remainMin = Math.floor(remain / 60000);
+    const remainSec = Math.floor((remain % 60000) / 1000);
+    statusLine = `狀態:<b>${statusChinese(tableStatus(tid))}</b> · 開桌時間:${fmtTime(session.openedAt)} · QR 失效倒數 <b>${remainMin}:${String(remainSec).padStart(2,'0')}</b>`;
+  }
+  document.getElementById('modalStatus').innerHTML = statusLine;
+
+  // orders list
+  let html = '';
+  if (orders.length === 0 && session) {
+    html = '<div style="color:#aaa;font-size:13px;padding:8px 0;">尚未有訂單</div>';
+  } else {
+    orders.forEach(o => {
+      html += `<div style="margin:10px 0;padding:10px;background:${o.status==='pending'?'#FFF3E6':'#E8F5EA'};border-radius:8px;">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px;">#${o.id} · ${statusChinese(o.status==='pending'?'ordering':'served')} · ${fmtTime(o.createdAt)}</div>`;
+      o.items.forEach(it => {
+        const m = menuById(it.menuId);
+        html += `<div class="order-item-row"><span>${m.name} × ${it.qty}</span><span>NT$ ${m.price * it.qty}</span></div>`;
+      });
+      html += '</div>';
+    });
+    if (total > 0) html += `<div style="display:flex;justify-content:space-between;padding:12px 10px;font-weight:800;border-top:2px solid #2D2A26;"><span>此桌累計</span><span>NT$ ${total}</span></div>`;
+  }
+  document.getElementById('modalOrders').innerHTML = html;
+
+  // buttons
+  const btns = document.getElementById('modalBtns');
+  btns.innerHTML = '';
+  if (!session) {
+    btns.innerHTML = `<button class="btn btn-primary" onclick="openTableSession(${tid})">🚪 開啟此桌 (模擬客人入座)</button>`;
+  } else {
+    const hasPending = orders.some(o => o.status === 'pending');
+    if (hasPending) {
+      btns.innerHTML += `<button class="btn btn-success" onclick="confirmAllOrders(${tid})">✅ 確認全部訂單 → 送出</button>`;
+    }
+    if (total > 0) {
+      btns.innerHTML += `<button class="btn btn-warn" onclick="markPaid(${tid})">💵 標記為已結帳</button>`;
+    }
+    btns.innerHTML += `<button class="btn btn-danger" onclick="settleTable(${tid})">🧹 結清此桌 (QR 立即失效)</button>`;
+  }
+
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+
+function statusChinese(s) {
+  return { available: '空桌', occupied: '使用中', ordering: '有待確認訂單', served: '已送廚/待結帳' }[s] || s;
+}
+function fmtTime(ts) {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+/* ==================== Actions ==================== */
+function openTableSession(tid) {
+  const now = Date.now();
+  STATE.sessions[tid] = { openedAt: now, lastActivity: now };
+  toast(`桌 ${tid} 已開啟 · 客人可以掃碼點餐`, 'success');
+  refreshAll();
+  openTableModal(tid);
+}
+
+function addToCart(menuId) {
+  const tid = STATE.currentCustomerTable;
+  if (!STATE.sessions[tid]) {
+    // auto-open session when customer scans (in real life QR comes with table ID)
+    STATE.sessions[tid] = { openedAt: Date.now(), lastActivity: Date.now() };
+  }
+  if (isExpired(tid)) { toast('此桌 QR 已失效', 'warn'); return; }
+  if (!STATE.cart[tid]) STATE.cart[tid] = {};
+  STATE.cart[tid][menuId] = (STATE.cart[tid][menuId] || 0) + 1;
+  refreshCart();
+}
+function changeQty(menuId, delta) {
+  const tid = STATE.currentCustomerTable;
+  if (!STATE.cart[tid]) return;
+  STATE.cart[tid][menuId] = (STATE.cart[tid][menuId] || 0) + delta;
+  if (STATE.cart[tid][menuId] <= 0) delete STATE.cart[tid][menuId];
+  refreshCart();
+}
+function submitOrder() {
+  const tid = STATE.currentCustomerTable;
+  const cart = STATE.cart[tid] || {};
+  const items = Object.entries(cart).map(([menuId, qty]) => ({ menuId, qty }));
+  if (items.length === 0) return;
+  const order = { id: nextOrderId++, tableId: tid, items, status: 'pending', createdAt: Date.now(), confirmedAt: null };
+  STATE.orders.push(order);
+  STATE.sessions[tid].lastActivity = Date.now();
+  STATE.cart[tid] = {};
+  toast(`桌 ${tid} 已送出訂單 · 請到櫃檯告知桌號`, 'success');
+  refreshAll();
+}
+
+function confirmAllOrders(tid) {
+  const pending = STATE.orders.filter(o => o.tableId === tid && o.status === 'pending');
+  if (pending.length === 0) return;
+  pending.forEach(o => { o.status = 'confirmed'; o.confirmedAt = Date.now(); });
+  STATE.sessions[tid].lastActivity = Date.now();
+  toast(`桌 ${tid} · ${pending.length} 筆訂單已送至吧台/廚房`, 'success');
+  refreshAll();
+  openTableModal(tid);
+}
+
+function markPaid(tid) {
+  if (STATE.sessions[tid]) STATE.sessions[tid].paidAt = Date.now();
+  toast(`桌 ${tid} 已結帳 (客人仍可繼續加點)`, 'success');
+  refreshAll();
+  openTableModal(tid);
+}
+
+function settleTable(tid) {
+  delete STATE.sessions[tid];
+  STATE.orders = STATE.orders.filter(o => o.tableId !== tid);
+  delete STATE.cart[tid];
+  toast(`桌 ${tid} 已結清 · QR 立即失效`, 'success');
+  refreshAll();
+  closeModal();
+}
+
+function markTicketDone(orderId) {
+  const o = STATE.orders.find(x => x.id === orderId);
+  if (o) o.status = 'done';
+  refreshAll();
+}
+
+/* ==================== Customer Page ==================== */
+function fillCustTblSel() {
+  const sel = document.getElementById('custTblSel');
+  sel.innerHTML = '';
+  SEATS.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t.id; opt.textContent = `桌號 ${t.id}`;
+    sel.appendChild(opt);
+  });
+  sel.value = STATE.currentCustomerTable;
+  sel.onchange = (e) => { STATE.currentCustomerTable = parseInt(e.target.value); refreshCustomer(); };
+}
+
+function refreshCustomer() {
+  const tid = STATE.currentCustomerTable;
+  document.getElementById('custTblLabel').textContent = `桌號 ${tid}`;
+
+  const hasSession = !!STATE.sessions[tid];
+  const expired = hasSession && isExpired(tid);
+  document.getElementById('custMenuWrap').style.display = expired ? 'none' : '';
+  document.getElementById('custExpiredWrap').style.display = expired ? '' : 'none';
+
+  const info = document.getElementById('sessionInfo');
+  if (hasSession && !expired) {
+    const remain = EXPIRY_MS - (Date.now() - STATE.sessions[tid].lastActivity);
+    info.textContent = `QR 尚有效 · 剩 ${Math.max(0, Math.floor(remain/60000))} 分鐘`;
+  } else if (!hasSession) {
+    info.textContent = '(掃碼即自動開桌)';
+  } else info.textContent = '';
+}
+
+function renderMenu(cat = '全部') {
+  const grid = document.getElementById('menuGrid');
+  grid.innerHTML = '';
+  const list = cat === '全部' ? MENU : MENU.filter(m => m.cat === cat);
+  list.forEach(m => {
+    const tagHTML = m.tag ? `<span class="menu-tag ${m.tag}">${m.tag === 'popular' ? '🔥 熱門' : '✨ 新品'}</span>` : '';
+    grid.innerHTML += `
+      <div class="menu-card">
+        <div class="menu-img">${m.emoji}</div>
+        <div class="menu-body">
+          <div class="menu-name">${m.name}${tagHTML}</div>
+          <div class="menu-desc">${m.desc}</div>
+          <div class="menu-footer">
+            <span class="menu-price">NT$ ${m.price}</span>
+            <button class="menu-add" onclick="addToCart('${m.id}')">+</button>
+          </div>
+        </div>
+      </div>`;
+  });
+}
+function renderMenuCats() {
+  const cats = ['全部', ...new Set(MENU.map(m => m.cat))];
+  const el = document.getElementById('menuCats');
+  el.innerHTML = '';
+  cats.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn' + (i === 0 ? ' active' : '');
+    btn.textContent = c;
+    btn.onclick = () => {
+      document.querySelectorAll('#menuCats .cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderMenu(c);
+    };
+    el.appendChild(btn);
+  });
+}
+
+function refreshCart() {
+  const tid = STATE.currentCustomerTable;
+  const cart = STATE.cart[tid] || {};
+
+  // previous confirmed/pending orders for this table
+  const prev = STATE.orders.filter(o => o.tableId === tid);
+  const prevEl = document.getElementById('cartPrevOrders');
+  if (prev.length > 0) {
+    let html = '<div class="cart-prev-orders"><h4>📝 先前已點</h4>';
+    prev.forEach(o => {
+      o.items.forEach(it => {
+        const m = menuById(it.menuId);
+        html += `<div style="display:flex;justify-content:space-between;"><span>${m.name} × ${it.qty} <span style="color:#888;font-size:11px;">(${o.status==='pending'?'待確認':'已送廚'})</span></span><span>NT$ ${m.price * it.qty}</span></div>`;
+      });
+    });
+    html += `<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px dashed #ccc;font-weight:700;"><span>此桌累計</span><span>NT$ ${tableTotal(tid)}</span></div></div>`;
+    prevEl.innerHTML = html;
+  } else prevEl.innerHTML = '';
+
+  // current cart
+  const currentEl = document.getElementById('cartCurrent');
+  const items = Object.entries(cart);
+  if (items.length === 0) {
+    currentEl.innerHTML = '<div class="cart-empty">尚未加入餐點<br>從左側菜單點「+」加入</div>';
+    document.getElementById('cartTotal').style.display = 'none';
+    document.getElementById('cartSubmitBtn').disabled = true;
+  } else {
+    let html = '';
+    let total = 0;
+    items.forEach(([menuId, qty]) => {
+      const m = menuById(menuId);
+      const sub = m.price * qty;
+      total += sub;
+      html += `<div class="cart-item">
+        <span class="name">${m.emoji} ${m.name}</span>
+        <span class="qty-ctrl">
+          <button onclick="changeQty('${menuId}', -1)">−</button>
+          <span>${qty}</span>
+          <button onclick="changeQty('${menuId}', 1)">+</button>
+        </span>
+        <span class="price">NT$ ${sub}</span>
+      </div>`;
+    });
+    currentEl.innerHTML = html;
+    document.getElementById('cartTotal').style.display = '';
+    document.getElementById('cartTotalAmt').textContent = `NT$ ${total}`;
+    document.getElementById('cartSubmitBtn').disabled = false;
+  }
+  refreshCustomer();
+}
+
+/* ==================== Orders Board ==================== */
+function refreshOrdersBoard() {
+  const board = document.getElementById('ordersBoard');
+  const activeTables = Object.keys(STATE.sessions).map(Number);
+  const ordersByTable = {};
+  activeTables.forEach(tid => {
+    ordersByTable[tid] = STATE.orders.filter(o => o.tableId === tid && o.status !== 'done');
+  });
+
+  const entries = activeTables.map(tid => [tid, ordersByTable[tid]]).filter(([tid, orders]) => orders.length > 0 || STATE.sessions[tid]);
+
+  if (entries.length === 0) {
+    board.innerHTML = '<div class="empty-state">目前沒有進行中的桌位訂單</div>';
+  } else {
+    board.innerHTML = '';
+    entries.forEach(([tid, orders]) => {
+      const hasPending = orders.some(o => o.status === 'pending');
+      const total = tableTotal(tid);
+      let html = `<div class="order-card ${hasPending ? '' : 'confirmed'}">
+        <div class="order-head">
+          <div class="order-tbl">桌 ${tid}</div>
+          <div class="order-time">${fmtTime(STATE.sessions[tid].openedAt)} 開桌</div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <span class="order-status-tag ${hasPending ? 'tag-pending' : 'tag-confirmed'}">${hasPending ? '🟠 待確認' : '🟢 已送廚'}</span>
+        </div>
+        <div class="order-items">`;
+      if (orders.length === 0) html += '<div style="color:#aaa;">尚未點餐</div>';
+      orders.forEach(o => {
+        o.items.forEach(it => {
+          const m = menuById(it.menuId);
+          html += `<div class="oi"><span>${o.status==='pending'?'🟠':'🟢'} ${m.name} × ${it.qty}</span><span>NT$ ${m.price * it.qty}</span></div>`;
+        });
+      });
+      html += `</div>
+        <div class="order-total"><span>累計</span><span>NT$ ${total}</span></div>
+        <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;">`;
+      if (hasPending) html += `<button class="btn btn-success" style="flex:1;" onclick="confirmAllOrders(${tid})">✅ 確認送出</button>`;
+      html += `<button class="btn btn-outline" onclick="openTableModal(${tid})">詳情</button>
+        <button class="btn btn-danger" onclick="settleTable(${tid})">結清</button>
+      </div></div>`;
+      board.innerHTML += html;
+    });
+  }
+
+  // nav badge
+  const pendingCount = STATE.orders.filter(o => o.status === 'pending').length;
+  const badge = document.getElementById('badgeOrders');
+  if (pendingCount > 0) { badge.style.display = ''; badge.textContent = pendingCount; }
+  else badge.style.display = 'none';
+}
+
+/* ==================== Station tickets ==================== */
+function refreshStations() {
+  const bar = document.getElementById('barTickets');
+  const kitchen = document.getElementById('kitchenTickets');
+  const confirmed = STATE.orders.filter(o => o.status === 'confirmed');
+
+  if (confirmed.length === 0) {
+    bar.innerHTML = '<div style="color:#666;font-size:13px;text-align:center;padding:40px 0;">尚無待出單</div>';
+    kitchen.innerHTML = '<div style="color:#666;font-size:13px;text-align:center;padding:40px 0;">尚無待出單</div>';
+    return;
+  }
+  bar.innerHTML = ''; kitchen.innerHTML = '';
+  confirmed.forEach(o => {
+    const barItems = o.items.filter(it => menuById(it.menuId).station === 'bar');
+    const kitItems = o.items.filter(it => menuById(it.menuId).station === 'kitchen');
+    if (barItems.length > 0) bar.innerHTML += renderTicket(o, barItems);
+    if (kitItems.length > 0) kitchen.innerHTML += renderTicket(o, kitItems);
+  });
+}
+function renderTicket(o, items) {
+  let html = `<div class="ticket">
+    <div class="ticket-head"><span class="ticket-tbl">桌 ${o.tableId} · #${o.id}</span><span class="ticket-time">${fmtTime(o.confirmedAt || o.createdAt)}</span></div>`;
+  items.forEach(it => {
+    const m = menuById(it.menuId);
+    html += `<div class="ticket-item"><span class="q">×${it.qty}</span>${m.name}</div>`;
+  });
+  html += `<button class="ticket-done" onclick="markTicketDone(${o.id})">✓ 完成此單</button></div>`;
+  return html;
+}
+
+/* ==================== QR Page ==================== */
+function renderAllQRs() {
+  const base = document.getElementById('baseUrl').value.trim() || 'https://sunnybrunch.example/order';
+  const grid = document.getElementById('qrGrid');
+  grid.innerHTML = '';
+  SEATS.forEach(t => {
+    const session = STATE.sessions[t.id];
+    const expired = !session || isExpired(t.id);
+    const url = `${base}?table=${t.id}`;
+    const card = document.createElement('div');
+    card.className = 'qr-card' + (expired && session ? ' expired' : '');
+    let countdown = '';
+    if (session && !expired) {
+      const remain = EXPIRY_MS - (Date.now() - session.lastActivity);
+      countdown = `<div class="qr-countdown">⏱ 剩 ${Math.max(0, Math.floor(remain/60000))} 分鐘失效</div>`;
+    } else if (!session) {
+      countdown = `<div class="qr-countdown">💤 尚未開桌</div>`;
+    } else {
+      countdown = `<div class="qr-countdown" style="color:#C04529;">已自動失效</div>`;
+    }
+    card.innerHTML = `
+      <h4>桌號 ${t.id}</h4>
+      <div class="qr-box" id="qr-${t.id}"></div>
+      <div style="font-size:11px;color:#888;">${t.seats} 人桌</div>
+      ${countdown}
+      <a href="${url}" target="_blank">${url}</a>
+    `;
+    grid.appendChild(card);
+    new QRCode(document.getElementById('qr-' + t.id), {
+      text: url, width: 130, height: 130, colorDark: '#2D2A26', colorLight: '#FFFFFF'
+    });
+  });
+}
+
+/* ==================== Auto Expire Tick ==================== */
+setInterval(() => {
+  let changed = false;
+  Object.keys(STATE.sessions).forEach(tid => {
+    if (isExpired(parseInt(tid))) {
+      // auto-settle only if no pending unsettled orders and paid
+      const s = STATE.sessions[tid];
+      const hasActive = STATE.orders.some(o => o.tableId == tid && o.status !== 'done');
+      if (!hasActive) {
+        delete STATE.sessions[tid];
+        STATE.orders = STATE.orders.filter(o => o.tableId != tid);
+        delete STATE.cart[tid];
+        toast(`桌 ${tid} 已自動結清 (QR 失效)`, 'warn');
+        changed = true;
+      }
+    }
+  });
+  refreshAll();
+}, 5000);
+
+/* ==================== Refresh All ==================== */
+function refreshAll() {
+  renderTables();
+  refreshCart();
+  refreshOrdersBoard();
+  refreshStations();
+  if (document.getElementById('page-qr').classList.contains('active')) renderAllQRs();
+}
+
+/* ==================== Analytics (static demo) ==================== */
+let chartsInit = false;
+function initCharts() {
+  if (chartsInit) return;
+  chartsInit = true;
+  const topItems = [
+    { name: '拿鐵咖啡', qty: 412 }, { name: '陽光經典早午拼盤', qty: 286 }, { name: '酪梨班尼迪克蛋', qty: 248 },
+    { name: '莓果舒芙蕾鬆餅', qty: 198 }, { name: '冰釀冷萃', qty: 178 }, { name: '巴斯克起司蛋糕', qty: 164 },
+    { name: '凱薩雞肉沙拉', qty: 142 }, { name: '季節水果氣泡飲', qty: 134 },
+  ];
+  new Chart(document.getElementById('chartTopItems'), {
+    type: 'bar',
+    data: { labels: topItems.map(i => i.name), datasets: [{ label: '點餐次數', data: topItems.map(i => i.qty), backgroundColor: '#F4A261', borderRadius: 6 }] },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, maintainAspectRatio: false }
+  });
+  new Chart(document.getElementById('chartTimeSlot'), {
+    type: 'bar',
+    data: {
+      labels: ['09-10', '10-11', '11-12', '12-13', '13-14', '14-15', '15-16', '16-17'],
+      datasets: [
+        { label: '早午餐', data: [18, 62, 142, 186, 124, 48, 22, 12], backgroundColor: '#E76F51' },
+        { label: '飲品',   data: [26, 58, 98,  142, 118, 86, 64, 42], backgroundColor: '#F4D35E' },
+        { label: '甜點',   data: [8,  14, 36,  58,  74,  62, 48, 28], backgroundColor: '#A8D5BA' },
+      ]
+    },
+    options: { plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true }, y: { stacked: true } }, maintainAspectRatio: false }
+  });
+  const days = Array.from({ length: 30 }, (_, i) => `4/${i + 1}`);
+  const revData = [11200, 10800, 12400, 13600, 15800, 18200, 17400, 11600, 12200, 13400, 14200, 15800, 17600, 18400, 19200, 12400, 13200, 14600, 15200, 16400, 17800, 19400, 20100, 13600, 14200, 15400, 16800, 17200, 18600, 20400];
+  new Chart(document.getElementById('chartRevenue'), {
+    type: 'line',
+    data: { labels: days, datasets: [{ label: '每日營收 (NT$)', data: revData, borderColor: '#E76F51', backgroundColor: 'rgba(231,111,81,0.15)', fill: true, tension: 0.35, pointRadius: 3 }] },
+    options: { plugins: { legend: { display: false } }, maintainAspectRatio: false }
+  });
+  new Chart(document.getElementById('chartCategory'), {
+    type: 'doughnut',
+    data: { labels: ['招牌早午餐', '鬆餅&吐司', '輕食沙拉', '飲品', '甜點'], datasets: [{ data: [38, 18, 14, 22, 8], backgroundColor: ['#E76F51', '#F4A261', '#F4D35E', '#A8D5BA', '#B8A5D6'] }] },
+    options: { plugins: { legend: { position: 'right' } }, maintainAspectRatio: false }
+  });
+
+  const tableData = [
+    { id: 1, orders: 162, revenue: 38400, top: '酪梨班尼迪克蛋' }, { id: 2, orders: 148, revenue: 31200, top: '拿鐵咖啡' },
+    { id: 3, orders: 132, revenue: 42600, top: '陽光經典早午拼盤' }, { id: 4, orders: 124, revenue: 36800, top: '莓果舒芙蕾鬆餅' },
+    { id: 5, orders: 174, revenue: 48200, top: '陽光經典早午拼盤' }, { id: 6, orders: 158, revenue: 41800, top: '烤鮭魚藜麥碗' },
+    { id: 7, orders: 112, revenue: 33400, top: '凱薩雞肉沙拉' }, { id: 8, orders: 104, revenue: 22600, top: '肉桂焦糖法式吐司' },
+    { id: 9, orders: 138, revenue: 39200, top: '酪梨班尼迪克蛋' }, { id: 10, orders: 122, revenue: 35800, top: '法式鹹派組合' },
+    { id: 11, orders: 186, revenue: 44800, top: '陽光經典早午拼盤' }, { id: 12, orders: 164, revenue: 42200, top: '烤鮭魚藜麥碗' },
+  ];
+  const total = tableData.reduce((s, t) => s + t.revenue, 0);
+  const tbody = document.getElementById('tableAnalyticsBody');
+  tbody.innerHTML = '';
+  tableData.sort((a, b) => b.revenue - a.revenue).forEach(t => {
+    const pct = (t.revenue / total * 100).toFixed(1);
+    const avg = Math.round(t.revenue / t.orders);
+    tbody.innerHTML += `<tr><td><strong>桌 ${t.id}</strong></td><td>${t.orders}</td><td>NT$ ${t.revenue.toLocaleString()}</td><td>NT$ ${avg}</td><td>${t.top}</td><td>${pct}%</td></tr>`;
+  });
+}
+
+/* ==================== Init ==================== */
+fillCustTblSel();
+renderMenuCats();
+renderMenu();
+// seed one demo table to make the first load immediately interactive
+STATE.sessions[5] = { openedAt: Date.now() - 6 * 60000, lastActivity: Date.now() - 6 * 60000 };
+STATE.orders.push({ id: nextOrderId++, tableId: 5, status: 'pending', createdAt: Date.now() - 4 * 60000, confirmedAt: null, items: [{ menuId: 'm1', qty: 1 }, { menuId: 'm10', qty: 2 }] });
+refreshAll();
+</script>
+</body>
+</html>
